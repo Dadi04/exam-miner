@@ -1,0 +1,82 @@
+id: kdp
+name: "Konkurentno i distribuirano programiranje"
+language: sr
+confidence_threshold: 0.80
+
+paths:
+  exams:
+    - "kolokvijumi"
+    - "rokovi"
+  exclude_patterns:
+    - "**/resenja/**"
+  solutions:
+    - "kolokvijumi/**/resenja"
+    - "rokovi/**/resenja"
+  materials:
+    - "materijali"
+
+taxonomy:
+  - id: konkurentno
+    name: "Konkurentno programiranje"
+    subareas:
+      - id: sinhronizacioni_algoritmi
+        name: "Sinhronizacioni algoritmi"
+        description: >
+          Deljene promenljive, aktivno cekanje (busy wait), AMOP, <await>,
+          atomicne instrukcije (TS, TTS, FA, GS, CAS), Peterson/Tie-Breaker,
+          Ticket, Bakery, Anderson, CLH, barijere bez semafora.
+      - id: semfaori
+        name: "Semafori"
+        description: >
+          Binarni i brojacki semafori (wait/signal), raspodeljeni binarni semafori,
+          prosledjivanje stafete (passing the baton), privatni semafori,
+          alokacija resursa i barijere sa semaforima.
+      - id: regioni
+        name: "Regioni"
+        description: > 
+          Kriticni i uslovni kriticni regioni (region ... do ... await).
+      - id: monitori
+        name: "Monitori"
+        description: >
+          Monitori i uslovne promenljive (cond), Signal and Continue (SC),
+          Signal and Wait (SW, SUW), ugnjezdeni monitori, priority wait,
+          implementacija monitora pomocu semafora, implementacija semafora pomocu monitora.
+  - id: distribuirano
+    name: "Distribuirano programiranje"
+    subareas:
+      - id: razmena_poruka
+        name: "Razmena poruka (send/receive)"
+        description: >
+          Asinhrona i sinhrona razmena poruka preko kanala (send, synch_send, receive),
+          aktivni monitori (klijent/server), interagujuci procesi (centralizovani, simetricni, prsten).
+      - id: sanducici
+        name: "Sanducici (msg box)"
+        description: >
+          Komunikacija putem sanducica (mailbox, mbx_put, mbx_get).
+      - id: filterski_procesi
+        name: "Filterski procesi"
+        description: >
+          Filterski procesi, tokovi podataka (dataflow, stream), mreze za sortiranje i stapanje (merge).
+      - id: csp
+        name: "CSP"
+        description: >
+          Communicating Sequential Processes: direktno imenovanje procesa, ! i ?,
+          zasticena komunikacija, alternativne i repetitivne komande ([ ... [] ... ], *[ ... ]).
+      - id: c_linda
+        name: "C-Linda"
+        description: >
+          Prostor torki (tuple space) i primitive OUT, IN, RD, EVAL, INP, RDP
+      - id: rpc
+        name: "RPC"
+        description: >
+          Remote Procedure Calls: Module, op, proc, call, intermodulni i intramodulni pozivi.
+      - id: rendezvous
+        name: "Rendezvous"
+        description: >
+          Rendezvous mehanizam (in ... ni, zasticene alternativne operacije).
+  - id: ostalo
+    name: "Ostalo / Kombinovani zadaci"
+    subareas:
+      - id: nerasporedjeno
+        name: "Nerasporedjeno"
+        description: "Teorijska pitanja ili zadaci koji ne pripadaju jasno jednoj oblasti."

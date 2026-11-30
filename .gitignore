@@ -1,0 +1,11 @@
+kolokvijumi/
+rokovi/
+materijali/
+.venv/
+
+*.egg-info/
+
+.env
+data/
+output/
+*.db
