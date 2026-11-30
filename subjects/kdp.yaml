@@ -15,7 +15,7 @@ paths:
   materials:
     - "materijali"
 
-taxonomy:
+hierarchy:
   - id: konkurentno
     name: "Konkurentno programiranje"
     subareas:
