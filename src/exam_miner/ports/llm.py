@@ -10,7 +10,7 @@ class LLMProvider(Protocol):
         subject: SubjectConfig
     ) -> list[ExtractedProblemDraft]: ...
 
-    def classify_problems(
+    def classify_problem(
         self,
         problem: Problem,
         subject: SubjectConfig
