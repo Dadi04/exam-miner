@@ -20,7 +20,7 @@ class ExamFile(BaseModel):
 class ExtractedProblemDraft(BaseModel):
     number: int
     part: str | None = None # "K", "I"
-    points: int | None = None
+    points: float | None = None
     text: str
 
 class Problem(BaseModel):
@@ -29,7 +29,7 @@ class Problem(BaseModel):
     subject_id: str
     number: int
     part: str | None = None
-    points: int | None = None
+    points: float | None = None
     text: str
     status: ProblemStatus = ProblemStatus.EXTRACTED
     created_at: datetime = Field(default_factory=_utc_now)

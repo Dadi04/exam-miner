@@ -60,10 +60,19 @@ def test_problems_and_classification(tmp_path: Path) -> None:
         points=20,
         text="This is problem number 2"
     )
-    repo.save_problems([problem1, problem2])
+    problem3 = Problem(
+        id="p3",
+        exam_id="e1",
+        subject_id="kdp",
+        number=3,
+        part="I",
+        points=12.5,
+        text="This is problem number 3"
+    )
+    repo.save_problems([problem1, problem2, problem3])
 
     extracted_problems = repo.list_problems("kdp", ProblemStatus.EXTRACTED)
-    assert len(extracted_problems) == 2
+    assert len(extracted_problems) == 3
 
     classified_problems = repo.list_problems("kdp", ProblemStatus.CLASSIFIED)
     assert len(classified_problems) == 0
@@ -102,6 +111,6 @@ def test_problems_and_classification(tmp_path: Path) -> None:
     assert list_tuple[0][1].problem_id == "p1"
     assert list_tuple[0][2].id == "e1"
 
-    assert len(repo.list_problems("kdp")) == 2
+    assert len(repo.list_problems("kdp")) == 3
 
     repo.close()

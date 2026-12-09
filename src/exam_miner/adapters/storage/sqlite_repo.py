@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS problems (
     subject_id TEXT NOT NULL,
     number INTEGER NOT NULL,
     part TEXT,
-    points INTEGER,
+    points REAL,
     text TEXT NOT NULL,
     status TEXT NOT NULL,
     created_at TEXT NOT NULL
