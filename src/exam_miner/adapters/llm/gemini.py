@@ -52,6 +52,9 @@ class GeminiLLMProvider:
             Rules:
             1. Extract every distinct exam problem verbatim, preserving the original language, script (Cyrillic/Latin), mathematical notation and code formatting.
                Pay close attention to Serbian Cyrillic characters (љ, њ, ђ, ћ, џ, ж, ш, ч).
+               Wrap code snippets in fenced markdown code blocks (```) preserving indentation.
+               If two code snippets or processes are displayed side-by-side in two columns, 
+               transcribe the ENTIRE left column first, then the ENTIRE right column. Never interleave lines across columns.
             2. Do NOT solve, summarize, translate or rephrase the problem.
             3. IMPORTANT: Some pages are printed 2-up (two identical copies of the same exam side by side for cutting). 
                If the same problems appear duplicated on the page, extract each problem ONLY ONCE.
@@ -60,6 +63,8 @@ class GeminiLLMProvider:
                 - part: section label if present (e.g. "K", "I", "K1", "K2"), otherwise null
                 - points: point value if present (e.g. 20 from "(20)"), otherwise null
                 - text: full problem statement without the leading number/points/part label
+               Keep sub-questions (a), b), c)...) together inside the same problem's text, do NOT split them into separate problems. 
+               part is ONLY for exam-level section labels (like "K", "I", "K1", "K2"), NEVER sub-question letters ("a", "b").
             5. Ignore exam headers, dates, duration note and general instructions at the top or bottom of the page.
         """.strip()
         return prompt
