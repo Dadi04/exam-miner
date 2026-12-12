@@ -1,8 +1,15 @@
 from pathlib import Path
+import re
 import typst
 
 from exam_miner.core.config import SubjectConfig
 from exam_miner.core.models import Classification, ExamFile, Problem
+
+_TERM_RANK = {
+    "jan": 1, "feb": 2, "mar": 3, "apr": 4, "maj": 5, "jun": 6,
+    "jul": 7, "avg": 8, "sep": 9, "okt": 10, "nov": 11, "dec": 12,
+    "k1": 13, "k2": 14, "k": 15,
+}
 
 class TypstRenderer:
     def render_problems_pdf(self, subject: SubjectConfig, items: list[tuple[Problem, Classification, ExamFile]], output_path: Path) -> Path:
@@ -19,6 +26,20 @@ class TypstRenderer:
         for ch in ("\\", "#", "$", "*", "_", "<", ">", "@", "`", "[", "]"):
             text = text.replace(ch, f"\\{ch}")
         return text
+
+    @staticmethod
+    def _sort_key(item: tuple[Problem, Classification, ExamFile]) -> tuple[int, int, int, int]:
+        prob, _, exam = item
+        term = (exam.term or "").strip().lower()
+
+        if term in ("k", "k1", "k2"):
+            rank, sub_num = _TERM_RANK[term], 0
+        else:
+            match = re.match(r"([a-z]+?)(\d+)?$", term)
+            base = match.group(1)[:3] if match else ""
+            rank = _TERM_RANK.get(base, 0)
+            sub_num = int(match.group(2)) if match and match.group(2) else 0
+        return (-(exam.year or 0), -rank, -sub_num, -prob.number)
 
     @classmethod
     def _format_body(cls, text: str) -> str:
@@ -106,7 +127,8 @@ class TypstRenderer:
                 sub_items = grouped.get((area.id, sub.id), [])
                 if not sub_items:
                     continue
-
+                sub_items.sort(key=cls._sort_key)
+                
                 lines.append(f"== {cls._escape_typst(sub.name)}")
 
                 for prob, clf, exam in sub_items:
