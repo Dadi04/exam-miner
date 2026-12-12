@@ -26,10 +26,55 @@ class TypstRenderer:
         out: list[str] = []
         for i, part in enumerate(parts):
             if i % 2 == 0:
-                out.append(cls._escape_typst(part))
+                out.append(cls._format_prose_with_tables(part))
             else:
                 out.append(f"```{part}```")
         return "".join(out)
+
+    @classmethod
+    def _format_prose_with_tables(cls, text: str) -> str:
+        table_lines: list[str] = []
+        out: list[str] = []
+
+        for line in text.splitlines():
+            stripped = line.strip()
+            if stripped.startswith("|") and stripped.endswith("|") and len(stripped) > 2:
+                table_lines.append(stripped)
+            else:
+                if table_lines:
+                    out.append(cls._render_markdown_table(table_lines))
+                    table_lines.clear()
+                if stripped:
+                    out.append(f"{cls._escape_typst(line)} \\")
+                else:
+                    out.append("")
+
+        if table_lines:
+            out.append(cls._render_markdown_table(table_lines))
+
+        return "\n".join(out)
+
+    @classmethod
+    def _render_markdown_table(cls, lines: list[str]) -> str:
+        rows: list[list[str]] = []
+        for line in lines:
+            cells = [c.strip() for c in line.strip("|").split("|")]
+            if all(set(c) <= {"-", ":", " "} for c in cells):
+                continue
+            rows.append(cells)
+
+        if not rows:
+            return ""
+
+        num_cols = max(len(r) for r in rows)
+        formatted_cells: list[str] = []
+        for row in rows:
+            padded = row + [""] * (num_cols - len(row))
+            for cell in padded:
+                formatted_cells.append(f"[{cls._escape_typst(cell)}]")
+
+        cells_str = ", ".join(formatted_cells)
+        return f"\n#table(\n columns: {num_cols}, \n {cells_str},\n)\n"
 
     @classmethod
     def _build_typst_source(cls, subject: SubjectConfig, items: list[tuple[Problem, Classification, ExamFile]]) -> str:
