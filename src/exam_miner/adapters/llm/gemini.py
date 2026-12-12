@@ -8,6 +8,13 @@ from exam_miner.core.models import Classification, ExtractedProblemDraft, Proble
 class _ExtractionResponse(BaseModel):
     problems: list[ExtractedProblemDraft]
 
+class _ClassificationResponse(BaseModel):
+    area_id: str
+    subarea_id: str
+    tags: list[str]
+    confidence: float
+    reasoning: str
+
 class GeminiLLMProvider:
     def __init__(self, api_key: str, extract_model: str = "gemini-3.5-flash-lite", classify_model: str = "gemini-3.5-flash-lite") -> None:
         if not api_key:
@@ -36,7 +43,42 @@ class GeminiLLMProvider:
         return _ExtractionResponse.model_validate_json(response.text).problems
 
     def classify_problem(self, problem: Problem, subject: SubjectConfig) -> Classification: 
-        raise NotImplementedError
+        prompt = self._build_classify_prompt(problem, subject)
+
+        response = self._client.models.generate_content(
+            model=self._classify_model,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                response_schema=_ClassificationResponse,
+                temperature=0.0
+            ),
+        )
+        if not response.text:
+            raise ValueError(f"Empty classification response for {problem.id}")
+        
+        json_response = _ClassificationResponse.model_validate_json(response.text)
+        area_id=json_response.area_id.strip().lower()
+        subarea_id=json_response.subarea_id.strip().lower()
+        if (area_id, subarea_id) not in subject.valid_pairs():
+            raise ValueError(f"Invalid classification pair: ({area_id}, {subarea_id})")
+        
+        return Classification(
+            problem_id=problem.id,
+            area_id=area_id,
+            subarea_id=subarea_id,
+            tags=json_response.tags,
+            confidence=json_response.confidence,
+            reasoning=json_response.reasoning
+        )
+    
+    @staticmethod
+    def _format_hierarchy(subject: SubjectConfig) -> list[str]:
+        hierarchy = []
+        for area in subject.hierarchy:
+            for subarea in area.subareas:
+                hierarchy.append(f"Area {area.name} with id {area.id} and subarea {subarea.name} with id {subarea.id} and description: {subarea.description}")
+        return hierarchy
 
     @staticmethod
     def _detect_mime(image_bytes: bytes) -> str:
@@ -66,5 +108,25 @@ class GeminiLLMProvider:
                Keep sub-questions (a), b), c)...) together inside the same problem's text, do NOT split them into separate problems. 
                part is ONLY for exam-level section labels (like "K", "I", "K1", "K2"), NEVER sub-question letters ("a", "b").
             5. Ignore exam headers, dates, duration note and general instructions at the top or bottom of the page.
+        """.strip()
+        return prompt
+    
+    @classmethod
+    def _build_classify_prompt(cls, problem: Problem, subject: SubjectConfig) -> str:
+        hierarchy = str(cls._format_hierarchy(subject))
+        prompt = f"""
+            You are classifying exam problem using hierarchy: {hierarchy} for the course "{subject.name}" (language: {subject.language})
+
+            Rules:
+            1. Choose only one primary pair (area_id, subarea_id) in the given hierarchy.
+               IMPORTANT: Use ONLY exact area_id and subarea_id values listed above (never display names or invented IDs).
+            2. Give honest confidence score in the range [0.0, 1.0], 
+               give confidence score >= 0.9 when the problem explicitly names the required technique/topic,
+               give confidence score < 0.7 when the problem text combines 2 subareas or it is not clear which subarea it is.
+            3. Attach 0-3 short tags for a more precise classification of the problem.
+            4. Write a short reasoning of your classification (1-2 sentences in {subject.language}).
+
+            Problem text: {problem.text}
+            Exam section: {problem.part}
         """.strip()
         return prompt
