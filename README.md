@@ -69,9 +69,13 @@ Edit `.env` with your credentials and preferred models:
 
 ```env
 GEMINI_API_KEY=your_api_key_here
-GEMINI_EXTRACT_MODEL=gemini-2.5-flash
-GEMINI_CLASSIFY_MODEL=gemini-2.5-flash
-GEMINI_SOLVE_MODEL=gemini-2.5-pro
+GEMINI_EXTRACT_MODEL=gemini-3.5-flash-lite
+GEMINI_CLASSIFY_MODEL=gemini-3.5-flash-lite
+GEMINI_SOLVE_MODEL=gemini-3.8-flash
+
+GEMINI_EXTRACT_RPM=15
+GEMINI_CLASSIFY_RPM=15
+GEMINI_SOLVE_RPM=5
 ```
 
 ### 5. Configure a Subject
@@ -81,3 +85,15 @@ Subjects are defined in YAML files inside the `subjects/` directory (see `subjec
 - Subject metadata (`id`, `name`, `language`, `confidence_threshold`)
 - Input paths for exams, solutions, and study materials (plus exclude patterns)
 - Topic hierarchy (`hierarchy` -> areas -> subareas with descriptions)
+
+## Usage
+
+```cmd
+exam-miner --help
+
+exam-miner ingest kdp
+exam-miner extract kdp --limit 5
+exam-miner classify kdp --limit 10
+exam-miner status kdp
+exam-miner render kdp
+```
