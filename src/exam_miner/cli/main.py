@@ -6,6 +6,7 @@ import typer
 from exam_miner.adapters.extractors.page_loader import PageImageLoader
 from exam_miner.adapters.interaction.auto_hook import AutoReviewHook
 from exam_miner.adapters.llm.gemini import GeminiLLMProvider
+from exam_miner.adapters.renderers.typst_renderer import TypstRenderer
 from exam_miner.adapters.storage.sqlite_repo import SQLiteRepository
 from exam_miner.core.config import AppSettings, SubjectConfig, load_subject_config
 from exam_miner.core.states import ProblemStatus
@@ -72,8 +73,9 @@ def render(subject: str, output: Path | None = typer.Option(None, help="Output P
     subject_cfg = _load_subject(subject)
     repo = _open_repo(subject_cfg.id)
 
-    renderer = PageImageLoader()
-    res = RenderStage(repo, renderer).run(subject_cfg, output)
+    renderer = TypstRenderer()
+    output_path = output or (settings.data_dir / f"{subject_cfg.id}_problems.pdf")
+    res = RenderStage(repo, renderer).run(subject_cfg, output_path)
 
     print(f"problems rendered: {res.problem_count} to pdf on: {res.output_path}")
 
