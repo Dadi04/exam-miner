@@ -43,7 +43,7 @@ def extract(subject: str, limit: int | None = typer.Option(None, help="Max exams
     repo = _open_repo(subject_cfg.id)
 
     extractor = PageImageLoader()
-    llm = GeminiLLMProvider(settings.gemini_api_key, settings.gemini_extract_model, settings.gemini_classify_model)
+    llm = GeminiLLMProvider(settings.gemini_api_key, settings.gemini_extract_model, settings.gemini_classify_model, settings.gemini_extract_rpm, settings.gemini_classify_rpm)
     res = ExtractStage(repo, extractor, llm).run(subject_cfg, limit=limit)
 
     print(f"exams processed: {res.exams_processed}, exams failed: {res.exams_failed}, problems extracted: {res.problems_extracted}")
@@ -57,7 +57,7 @@ def classify(subject: str, limit: int | None = typer.Option(None, help="Max prob
     subject_cfg = _load_subject(subject)
     repo = _open_repo(subject_cfg.id)
 
-    llm = GeminiLLMProvider(settings.gemini_api_key, settings.gemini_extract_model, settings.gemini_classify_model)
+    llm = GeminiLLMProvider(settings.gemini_api_key, settings.gemini_extract_model, settings.gemini_classify_model, settings.gemini_extract_rpm, settings.gemini_classify_rpm)
     hook = AutoReviewHook()
     res = ClassifyStage(repo, llm, hook).run(subject_cfg, limit)
 

@@ -42,9 +42,14 @@ class AppSettings(BaseSettings):
     )
 
     gemini_api_key: str = ""
-    gemini_extract_model: str = "gemini-2.5-flash"
-    gemini_classify_model: str = "gemini-2.5-flash"
-    gemini_solve_model: str = "gemini-2.5-pro"
+    gemini_extract_model: str = "gemini-3.5-flash-lite"
+    gemini_classify_model: str = "gemini-3.5-flash-lite"
+    gemini_solve_model: str = "gemini-3.8-flash"
+
+    gemini_extract_rpm: int = 10
+    gemini_classify_rpm: int = 10
+    gemini_solve_rpm: int = 5
+
     data_dir: Path = Path("data")
 
 def load_subject_config(subject_path: Path) -> SubjectConfig:

@@ -1,3 +1,5 @@
+import time
+
 from google import genai
 from google.genai import types
 from pydantic import BaseModel
@@ -16,12 +18,17 @@ class _ClassificationResponse(BaseModel):
     reasoning: str
 
 class GeminiLLMProvider:
-    def __init__(self, api_key: str, extract_model: str = "gemini-3.5-flash-lite", classify_model: str = "gemini-3.5-flash-lite") -> None:
+    def __init__(self, api_key: str, extract_model: str = "gemini-3.5-flash-lite", classify_model: str = "gemini-3.5-flash-lite", 
+                 gemini_extract_rpm: int = 10, gemini_classify_rpm: int = 10) -> None:
         if not api_key:
             raise ValueError("GEMINI_API_KEY is not set")
         self._client = genai.Client(api_key=api_key)
         self._extract_model = extract_model
         self._classify_model = classify_model
+        self._gemini_extract_rpm = gemini_extract_rpm
+        self._gemini_classify_rpm = gemini_classify_rpm
+
+        self._last_call: dict[str, float] = {}
 
     def extract_problems(self, page_images: list[bytes], subject: SubjectConfig) -> list[ExtractedProblemDraft]:
         contents = []
@@ -29,6 +36,7 @@ class GeminiLLMProvider:
             contents.append(types.Part.from_bytes(data=img, mime_type=self._detect_mime(img)))
         contents.append(self._build_extract_prompt(subject))
 
+        self._wait_for_rate_limit(self._extract_model, self._gemini_extract_rpm)
         response = self._client.models.generate_content(
             model=self._extract_model,
             contents=contents,
@@ -45,6 +53,7 @@ class GeminiLLMProvider:
     def classify_problem(self, problem: Problem, subject: SubjectConfig) -> Classification: 
         prompt = self._build_classify_prompt(problem, subject)
 
+        self._wait_for_rate_limit(self._classify_model, self._gemini_classify_rpm)
         response = self._client.models.generate_content(
             model=self._classify_model,
             contents=prompt,
@@ -71,6 +80,17 @@ class GeminiLLMProvider:
             confidence=json_response.confidence,
             reasoning=json_response.reasoning
         )
+
+    def _wait_for_rate_limit(self, model: str, rpm: int) -> None:
+        if rpm <= 0:
+            return
+        min_interval = 60.0 / rpm
+        last = self._last_call.get(model)
+        if last:
+            elapsed = time.monotonic() - last
+            if elapsed < min_interval:
+                time.sleep(min_interval - elapsed)
+        self._last_call[model] = time.monotonic()
     
     @staticmethod
     def _format_hierarchy(subject: SubjectConfig) -> list[str]:
