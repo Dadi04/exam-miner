@@ -73,7 +73,7 @@ class SQLiteRepository:
         return self._row_to_exam(row) if row else None
 
     def list_unprocessed_exams(self, subject_id: str, limit: int | None = None) -> list[ExamFile]:
-        sql = "SELECT * FROM exams WHERE subject_id = ? AND processed = 0 ORDER BY year, term, file_path"
+        sql = "SELECT * FROM exams WHERE subject_id = ? AND processed = 0 ORDER BY year DESC, term, file_path"
         params: list[object] = [subject_id]
         if limit is not None:
             sql += " LIMIT ?"
