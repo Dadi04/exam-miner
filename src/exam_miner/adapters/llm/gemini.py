@@ -1,7 +1,7 @@
 import time
 
 from google import genai
-from google.genai import types
+from google.genai import types, errors
 from pydantic import BaseModel
 
 from exam_miner.core.config import SubjectConfig
@@ -29,6 +29,7 @@ class GeminiLLMProvider:
         self._gemini_classify_rpm = gemini_classify_rpm
 
         self._last_call: dict[str, float] = {}
+        self._max_retries: int = 5
 
     def extract_problems(self, page_images: list[bytes], subject: SubjectConfig) -> list[ExtractedProblemDraft]:
         contents = []
@@ -36,15 +37,15 @@ class GeminiLLMProvider:
             contents.append(types.Part.from_bytes(data=img, mime_type=self._detect_mime(img)))
         contents.append(self._build_extract_prompt(subject))
 
-        self._wait_for_rate_limit(self._extract_model, self._gemini_extract_rpm)
-        response = self._client.models.generate_content(
-            model=self._extract_model,
-            contents=contents,
-            config=types.GenerateContentConfig(
+        response = self._generate_with_retry(
+            self._extract_model,
+            self._gemini_extract_rpm,
+            contents, 
+            types.GenerateContentConfig(
                 response_mime_type="application/json",
                 response_schema=_ExtractionResponse,
                 temperature=0.0
-            ),
+            )
         )
         if not response.text:
             return []
@@ -53,15 +54,15 @@ class GeminiLLMProvider:
     def classify_problem(self, problem: Problem, subject: SubjectConfig) -> Classification: 
         prompt = self._build_classify_prompt(problem, subject)
 
-        self._wait_for_rate_limit(self._classify_model, self._gemini_classify_rpm)
-        response = self._client.models.generate_content(
-            model=self._classify_model,
-            contents=prompt,
-            config=types.GenerateContentConfig(
+        response = self._generate_with_retry(
+            self._classify_model,
+            self._gemini_classify_rpm,
+            prompt, 
+            types.GenerateContentConfig(
                 response_mime_type="application/json",
                 response_schema=_ClassificationResponse,
                 temperature=0.0
-            ),
+            )
         )
         if not response.text:
             raise ValueError(f"Empty classification response for {problem.id}")
@@ -91,6 +92,15 @@ class GeminiLLMProvider:
             if elapsed < min_interval:
                 time.sleep(min_interval - elapsed)
         self._last_call[model] = time.monotonic()
+
+    def _generate_with_retry(self, model: str, rpm: int, contents: object, config: types.GenerateContentConfig):
+        for attempt in range(1, self._max_retries + 1):
+            self._wait_for_rate_limit(model, rpm)
+            try:
+                return self._client.models.generate_content(model=model, contents=contents, config=config)
+            except errors.APIError as e:
+                if e.code not in {502, 503, 504} or attempt == self._max_retries:
+                    raise
     
     @staticmethod
     def _format_hierarchy(subject: SubjectConfig) -> list[str]:
