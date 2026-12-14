@@ -15,9 +15,7 @@ class IngestResult(BaseModel):
     added: int = 0
     skipped: int = 0
 
-class IngestStage():
-    _storage: StorageRepository
-
+class IngestStage:
     def __init__(self, storage: StorageRepository):
         self._storage = storage
 
