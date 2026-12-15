@@ -124,7 +124,8 @@ class GeminiLLMProvider:
             Rules:
             1. Extract every distinct exam problem verbatim, preserving the original language, script (Cyrillic/Latin), mathematical notation and code formatting.
                Pay close attention to Serbian Cyrillic characters (љ, њ, ђ, ћ, џ, ж, ш, ч).
-               Wrap code snippets in fenced markdown code blocks (```) preserving indentation.
+               Wrap inline code expressions in backticks with an optional language tag like `code`{{c}} (e.g. c, ada, go, pascal).
+               Wrap multi-line code snippets in fenced markdown code blocks (```lang) preserving indentation.
                If two code snippets or processes are displayed side-by-side in two columns, 
                transcribe the ENTIRE left column first, then the ENTIRE right column. Never interleave lines across columns.
             2. Do NOT solve, summarize, translate or rephrase the problem.
