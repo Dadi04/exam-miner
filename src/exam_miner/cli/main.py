@@ -54,13 +54,13 @@ def extract(subject: str, limit: int | None = typer.Option(None, help="Max exams
     repo.close()
 
 @app.command()
-def classify(subject: str, limit: int | None = typer.Option(None, help="Max problems to classify")):
+def classify(subject: str, limit: int | None = typer.Option(None, help="Max problems to classify"), batch_size: int = typer.Option(10, help="Problems per LLM request")):
     subject_cfg = _load_subject(subject)
     repo = _open_repo(subject_cfg.id)
 
     llm = GeminiLLMProvider(settings.gemini_api_key, settings.gemini_extract_model, settings.gemini_classify_model, settings.gemini_extract_rpm, settings.gemini_classify_rpm)
     hook = AutoReviewHook()
-    res = ClassifyStage(repo, llm, hook).run(subject_cfg, limit)
+    res = ClassifyStage(repo, llm, hook).run(subject_cfg, limit, batch_size)
 
     print(f"problems approved: {res.approved}, problems failed: {res.failed}, problems skipped: {res.skipped}, review needed for: {res.needs_review} problems")
     for e in res.errors:

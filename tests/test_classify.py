@@ -12,6 +12,9 @@ class FakeClassifyLLM:
         self._confidence = confidence_by_id or {}
         self._fail = fail
 
+    def classify_problems_batch(self, problems: list[Problem], subject: SubjectConfig):
+        return [self.classify_problem(p, subject) for p in problems]
+
     def classify_problem(self, problem: Problem, subject: SubjectConfig) -> Classification:
         if self._fail:
             raise RuntimeError("503 UNAVAILABLE")

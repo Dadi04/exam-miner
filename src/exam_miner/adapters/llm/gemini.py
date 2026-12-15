@@ -10,12 +10,16 @@ from exam_miner.core.models import Classification, ExtractedProblemDraft, Proble
 class _ExtractionResponse(BaseModel):
     problems: list[ExtractedProblemDraft]
 
-class _ClassificationResponse(BaseModel):
+class _BatchClassificationItem(BaseModel):
+    problem_id: str
     area_id: str
     subarea_id: str
     tags: list[str]
     confidence: float
     reasoning: str
+
+class _BatchClassificationResponse(BaseModel):
+    classifications: list[_BatchClassificationItem]
 
 class GeminiLLMProvider:
     def __init__(self, api_key: str, extract_model: str = "gemini-3.5-flash-lite", classify_model: str = "gemini-3.5-flash-lite", 
@@ -52,7 +56,15 @@ class GeminiLLMProvider:
         return _ExtractionResponse.model_validate_json(response.text).problems
 
     def classify_problem(self, problem: Problem, subject: SubjectConfig) -> Classification: 
-        prompt = self._build_classify_prompt(problem, subject)
+        results = self.classify_problems_batch([problem], subject)
+        if not results:
+            raise ValueError(f"No valid classification returned for {problem.id}")
+        return results[0]
+
+    def classify_problems_batch(self, problems: list[Problem], subject: SubjectConfig) -> list[Classification]:
+        if not problems:
+            return []
+        prompt = self._build_classify_prompt(problems, subject)
 
         response = self._generate_with_retry(
             self._classify_model,
@@ -60,27 +72,39 @@ class GeminiLLMProvider:
             prompt, 
             types.GenerateContentConfig(
                 response_mime_type="application/json",
-                response_schema=_ClassificationResponse,
+                response_schema=_BatchClassificationResponse,
                 temperature=0.0
             )
         )
         if not response.text:
-            raise ValueError(f"Empty classification response for {problem.id}")
-        
-        json_response = _ClassificationResponse.model_validate_json(response.text)
-        area_id=json_response.area_id.strip().lower()
-        subarea_id=json_response.subarea_id.strip().lower()
-        if (area_id, subarea_id) not in subject.valid_pairs():
-            raise ValueError(f"Invalid classification pair: ({area_id}, {subarea_id})")
-        
-        return Classification(
-            problem_id=problem.id,
-            area_id=area_id,
-            subarea_id=subarea_id,
-            tags=json_response.tags,
-            confidence=json_response.confidence,
-            reasoning=json_response.reasoning
-        )
+            raise ValueError(f"Empty classification response for this batch")
+
+        valid_ids = {p.id for p in problems}
+        seen_ids: set[str] = set()
+
+        classifications: list[Classification] = []
+        batch = _BatchClassificationResponse.model_validate_json(response.text).classifications
+        for item in batch:
+            problem_id = item.problem_id.strip()
+            area_id=item.area_id.strip().lower()
+            subarea_id=item.subarea_id.strip().lower()
+
+            if problem_id not in valid_ids or problem_id in seen_ids:
+                continue
+            if (area_id, subarea_id) not in subject.valid_pairs():
+                continue
+            seen_ids.add(problem_id)
+            
+            classification = Classification(
+                problem_id=item.problem_id,
+                area_id=area_id,
+                subarea_id=subarea_id,
+                tags=item.tags,
+                confidence=item.confidence,
+                reasoning=item.reasoning
+            )
+            classifications.append(classification)
+        return classifications
 
     def _wait_for_rate_limit(self, model: str, rpm: int) -> None:
         if rpm <= 0:
@@ -143,21 +167,32 @@ class GeminiLLMProvider:
         return prompt
     
     @classmethod
-    def _build_classify_prompt(cls, problem: Problem, subject: SubjectConfig) -> str:
-        hierarchy = str(cls._format_hierarchy(subject))
+    def _build_classify_prompt(cls, problems: list[Problem], subject: SubjectConfig) -> str:
+        hierarchy = "\n".join(cls._format_hierarchy(subject))
+
+        problem_blocks: list[str] = []
+        for p in problems:
+            section = f" (Exam section: {p.part})" if p.part else ""
+            problem_blocks.append(f"--- PROBLEM_ID: {p.id}{section} ---\n{p.text}")
+        problems_text = "\n\n".join(problem_blocks)
+
         prompt = f"""
-            You are classifying exam problem using hierarchy: {hierarchy} for the course "{subject.name}" (language: {subject.language})
+            You are classifying exam problems for the course "{subject.name}" (language: {subject.language}).
+
+            Allowed hierarchy:
+            {hierarchy}
 
             Rules:
-            1. Choose only one primary pair (area_id, subarea_id) in the given hierarchy.
+            1. For EACH problem below, choose ONLY ONE primary pair (area_id, subarea_id) from the allowed hierarchy.
                IMPORTANT: Use ONLY exact area_id and subarea_id values listed above (never display names or invented IDs).
-            2. Give honest confidence score in the range [0.0, 1.0], 
-               give confidence score >= 0.9 when the problem explicitly names the required technique/topic,
-               give confidence score < 0.7 when the problem text combines 2 subareas or it is not clear which subarea it is.
-            3. Attach 0-3 short tags for a more precise classification of the problem.
-            4. Write a short reasoning of your classification (1-2 sentences in {subject.language}).
+            2. Return EXACTLY one classification item for EVERY PROBLEM_ID listed below. Copy each problem_id identically without modifying it.
+            3. Give an honest confidence score in the range [0.0, 1.0]:
+               - >= 0.9 when the problem explicitly names the required technique/topic,
+               - < 0.7 when the problem combines multiple subareas or is unclear.
+            4. Attach 0-3 short tags for more precise categorization.
+            4. Write a short reasoning (1-2 sentences in {subject.language}).
 
-            Problem text: {problem.text}
-            Exam section: {problem.part}
+            Problems to classify:
+            {problems_text}
         """.strip()
         return prompt

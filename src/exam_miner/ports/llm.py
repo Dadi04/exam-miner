@@ -15,3 +15,9 @@ class LLMProvider(Protocol):
         problem: Problem,
         subject: SubjectConfig
     ) -> Classification: ...
+
+    def classify_problems_batch(
+        self,
+        problems: list[Problem],
+        subject: SubjectConfig
+    ) -> list[Classification]: ...
