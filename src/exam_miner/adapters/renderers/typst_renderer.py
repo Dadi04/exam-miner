@@ -49,7 +49,28 @@ class TypstRenderer:
             if i % 2 == 0:
                 out.append(cls._format_prose_with_tables(part))
             else:
-                out.append(f"```{part}```")
+                out.append(f"\n```{part}```\n")
+        return "".join(out)
+
+    @classmethod
+    def _format_inline(cls, text: str) -> str:
+        pattern = re.compile(r"`([^`]+)`(?:\{([a-zA-Z0-9_+-]+)\})?")
+        out: list[str] = []
+        last_end = 0
+
+        for match in pattern.finditer(text):
+            out.append(cls._escape_typst(text[last_end : match.start()]))
+
+            code = match.group(1).replace("\\", "\\\\").replace('"', '\"')
+            lang = match.group(2)
+            if lang:
+                out.append(f'#raw(lang: "{lang}", "{code}")')
+            else:
+                out.append(f'#raw("{code}")')
+
+            last_end = match.end()
+
+        out.append(cls._escape_typst(text[last_end:]))
         return "".join(out)
 
     @classmethod
@@ -66,7 +87,7 @@ class TypstRenderer:
                     out.append(cls._render_markdown_table(table_lines))
                     table_lines.clear()
                 if stripped:
-                    out.append(f"{cls._escape_typst(line)} \\")
+                    out.append(f"{cls._format_inline(line)} \\")
                 else:
                     out.append("")
 
@@ -92,7 +113,7 @@ class TypstRenderer:
         for row in rows:
             padded = row + [""] * (num_cols - len(row))
             for cell in padded:
-                formatted_cells.append(f"[{cls._escape_typst(cell)}]")
+                formatted_cells.append(f"[{cls._format_inline(cell)}]")
 
         cells_str = ", ".join(formatted_cells)
         return f"\n#table(\n columns: {num_cols}, \n {cells_str},\n)\n"
@@ -107,6 +128,7 @@ class TypstRenderer:
             #set page(paper: "a4", margin: 2cm, numbering: "1")
             #set text(font: "Segoe UI", size: 10.5pt)
             #show raw.where(block: true): set block(fill: luma(245), inset: 8pt, radius: 4pt, width: 100%)
+            #show raw.where(block: false): box.with(fill: luma(240), inset: (x: 3pt, y: 0pt), outset: (y: 3pt), radius: 2pt,)
 
             #align(center)[
                 #text(size: 20pt, weight: "bold")[{cls._escape_typst(subject.name)}]
