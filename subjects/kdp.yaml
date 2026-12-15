@@ -25,7 +25,7 @@ hierarchy:
           Deljene promenljive, aktivno cekanje (busy wait), AMOP, <await>,
           atomicne instrukcije (TS, TTS, FA, GS, CAS), Peterson/Tie-Breaker,
           Ticket, Bakery, Anderson, CLH, barijere bez semafora.
-      - id: semfaori
+      - id: semafori
         name: "Semafori"
         description: >
           Binarni i brojacki semafori (wait/signal), raspodeljeni binarni semafori,
