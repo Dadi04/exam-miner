@@ -1,3 +1,4 @@
+import datetime
 from pathlib import Path
 import re
 import typst
@@ -125,16 +126,58 @@ class TypstRenderer:
             grouped.setdefault((clf.area_id, clf.subarea_id), []).append((prob, clf, exam))
 
         preamble = f"""
-            #set page(paper: "a4", margin: 2cm, numbering: "1")
-            #set text(font: "Segoe UI", size: 10.5pt)
+            #set page(
+                paper: "a4",
+                margin: (top: 2.5cm, bottom: 2cm, x: 2cm),
+                numbering: "1",
+                header: context {{
+                    let page_num = here().page()
+                    let on_page = query(heading.where(level: 2)).filter(h => h.location().page() == page_num)
+                    let before = query(selector(heading.where(level: 2)).before(here()))
+
+                    let current_sub = if on_page.len() > 0 {{
+                        on_page.first()
+                    }} else if before.len() > 0 {{
+                        before.last()
+                    }} else {{
+                        return
+                    }}
+
+                    set text(size: 8.5pt, fill: luma(50))
+                    upper(current_sub.body)
+                    v(-6pt)
+                    line(length: 100%, stroke: 0.4pt + luma(100))
+                }},
+            )
+            #set text(font: "New Computer Modern", size: 10.5pt)
+            #set par(justify: true)
+            #show raw: set text(font: "New Computer Modern Mono", size: 9pt)
             #show raw.where(block: true): set block(fill: luma(245), inset: 8pt, radius: 4pt, width: 100%)
             #show raw.where(block: false): box.with(fill: luma(240), inset: (x: 3pt, y: 0pt), outset: (y: 3pt), radius: 2pt,)
 
             #align(center)[
-                #text(size: 20pt, weight: "bold")[{cls._escape_typst(subject.name)}]
+                #text(size: 20pt, weight: "bold")[{cls._escape_typst(subject.name)}] \
+                #v(6pt)
+                #text(size: 11pt)[{cls._escape_typst(subject.subtitle)}] \
+                #v(10pt)
+                #text(size: 11pt)[{cls._escape_typst(subject.authors)}] \
+                #v(6pt)
+                #text(size: 11pt)[{cls._escape_typst(subject.date)}]
             ]
-            #outline(title: "Sadržaj", indent: auto)
+            #v(16pt)
+
+            #show heading.where(level: 3): set text(size: 11pt, weight: "bold")
+            #show outline.entry.where(level: 1): strong
+            #show outline.entry.where(level: 2): strong
+
+            #outline(title: "Sadržaj", depth: 3, indent: 1.2em)
             #pagebreak()
+
+            #show heading.where(level: 1): it => {{
+                pagebreak(weak: true)
+                it
+            }}
+            #show heading.where(level: 3): it => box(text(size: 11pt, weight: "bold", it.body))
         """.strip()
 
         lines: list[str] = [preamble]
@@ -145,24 +188,37 @@ class TypstRenderer:
 
             lines.append(f"= {cls._escape_typst(area.name)}")
 
+            first_subarea = True
             for sub in area.subareas:
                 sub_items = grouped.get((area.id, sub.id), [])
                 if not sub_items:
                     continue
                 sub_items.sort(key=cls._sort_key)
-                
+
+                if not first_subarea:
+                    lines.append("#pagebreak(weak: true)")
+                first_subarea = False
+            
                 lines.append(f"== {cls._escape_typst(sub.name)}")
 
                 for prob, clf, exam in sub_items:
-                    header = f"{exam.year or ''} {exam.term or ''} - Zadatak {prob.number}".strip()
+                    toc_title = f"{exam.year or ''} {exam.term or ''} - Zadatak {prob.number}".strip()
 
+                    meta_parts: list[str] = []
                     if prob.part:
-                        header += f" ({prob.part})"
+                        meta_parts.append(f"({prob.part})")
                     if prob.points:
-                        header += f" [{prob.points:g}p]" 
+                        meta_parts.append(f"[{prob.points:g}p]")
+                    meta = " ".join(meta_parts)
+
+                    heading_part = f"#heading(level: 3)[{cls._escape_typst(toc_title)}]"
+                    if meta:
+                        title_line = f'#block(above: 14pt, below: 6pt, sticky: true)[{heading_part} #text(size: 11pt, weight: "bold")[{cls._escape_typst(meta)}]]'
+                    else:
+                        title_line = f"#block(above: 14pt, below: 6pt, sticky: true)[{heading_part}]"
 
                     body = cls._format_body(prob.text)
-                    lines.append(f"#block(below: 14pt)[\n *{cls._escape_typst(header)}* \\\n {body}\n]")
+                    lines.append(f"{title_line}\n\n{body}\n#v(10pt)")
 
         return "\n\n".join(lines)    
     

@@ -22,6 +22,9 @@ class SubjectPaths(BaseModel):
 class SubjectConfig(BaseModel):
     id: str
     name: str
+    subtitle: str = ""
+    authors: str = ""
+    date: str = ""
     language: str = "sr"
     confidence_threshold: float = Field(default=0.80, ge=0.0, le=1.0)
     paths: SubjectPaths
